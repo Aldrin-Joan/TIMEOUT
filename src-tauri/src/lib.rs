@@ -5,6 +5,8 @@ pub mod tracker;
 pub mod analytics;
 pub mod export;
 
+// Warning and high-fidelity layout visual updates
+
 #[cfg(windows)]
 pub mod windows_api;
 

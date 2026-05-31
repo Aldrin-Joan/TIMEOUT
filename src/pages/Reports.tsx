@@ -4,10 +4,12 @@ import { getDailyReport, getWeeklyReport, getMonthlyReport, getYearlyReport } fr
 import { CategoryPieChart } from '../components/charts/CategoryPieChart';
 import { CategoryBadge } from '../components/common/CategoryBadge';
 import { formatDuration, formatDate, getWeekStartStr } from '../lib/formatters';
-import { CATEGORY_HEX } from '../lib/constants';
-import type { Category } from '../lib/types';
+import { getCategoryColor } from '../lib/constants';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { Calendar, TrendingUp, TrendingDown, Clock, Activity, ShieldAlert } from 'lucide-react';
+
+const t = (s: string) => s;
+
 
 type ReportTab = 'daily' | 'weekly' | 'monthly' | 'yearly';
 
@@ -79,7 +81,7 @@ export function Reports() {
       const totals = reportData.monthly_totals || [];
       const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       return totals.map((m: any) => ({
-        label: MONTHS[m.month - 1] || `${m.month}`,
+        label: typeof m.month === 'number' && m.month >= 1 && m.month <= 12 ? MONTHS.at(m.month - 1) || String(m.month) : String(m.month),
         hours: Number((m.total_seconds / 3600).toFixed(1)),
       }));
     }
@@ -147,7 +149,7 @@ export function Reports() {
     return (
       <div className="flex flex-col items-center justify-center p-12 card border-dashed border-red-500/30 bg-red-950/5">
         <ShieldAlert size={48} className="text-red-500 mb-3" />
-        <h3 className="text-base font-bold text-red-400">Failed to load report</h3>
+        <h3 className="text-base font-bold text-red-400">{t('Failed to load report')}</h3>
         <p className="text-xs text-red-500/70 mt-1">{error}</p>
       </div>
     );
@@ -177,13 +179,13 @@ export function Reports() {
         {activeTab === 'weekly' && (
           <div className="flex items-center gap-2">
             <button onClick={handlePrevWeek} className="px-2.5 py-1.5 rounded border text-xs font-medium cursor-pointer" style={{ backgroundColor: 'var(--color-bg-secondary)', borderColor: 'var(--color-border)' }}>
-              Prev Week
+              {t('Prev Week')}
             </button>
             <span className="text-xs font-mono font-bold px-2 py-1 rounded bg-tertiary border" style={{ backgroundColor: 'var(--color-bg-tertiary)', borderColor: 'var(--color-border)' }}>
-              Week of {weekStart}
+              {t('Week of ')}{weekStart}
             </span>
             <button onClick={handleNextWeek} disabled={weekStart === getWeekStartStr()} className="px-2.5 py-1.5 rounded border text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" style={{ backgroundColor: 'var(--color-bg-secondary)', borderColor: 'var(--color-border)' }}>
-              Next Week
+              {t('Next Week')}
             </button>
           </div>
         )}
@@ -191,13 +193,13 @@ export function Reports() {
         {activeTab === 'monthly' && (
           <div className="flex items-center gap-2">
             <button onClick={handlePrevMonth} className="px-2.5 py-1.5 rounded border text-xs font-medium cursor-pointer" style={{ backgroundColor: 'var(--color-bg-secondary)', borderColor: 'var(--color-border)' }}>
-              Prev Month
+              {t('Prev Month')}
             </button>
             <span className="text-xs font-mono font-bold px-2 py-1 rounded bg-tertiary border" style={{ backgroundColor: 'var(--color-bg-tertiary)', borderColor: 'var(--color-border)' }}>
               {new Date(selectedYear, selectedMonth - 1).toLocaleDateString([], { year: 'numeric', month: 'long' })}
             </span>
             <button onClick={handleNextMonth} disabled={selectedYear === new Date().getFullYear() && selectedMonth === new Date().getMonth() + 1} className="px-2.5 py-1.5 rounded border text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" style={{ backgroundColor: 'var(--color-bg-secondary)', borderColor: 'var(--color-border)' }}>
-              Next Month
+              {t('Next Month')}
             </button>
           </div>
         )}
@@ -205,13 +207,13 @@ export function Reports() {
         {activeTab === 'yearly' && (
           <div className="flex items-center gap-2">
             <button onClick={() => setSelectedYear(selectedYear - 1)} className="px-2.5 py-1.5 rounded border text-xs font-medium cursor-pointer" style={{ backgroundColor: 'var(--color-bg-secondary)', borderColor: 'var(--color-border)' }}>
-              Prev Year
+              {t('Prev Year')}
             </button>
             <span className="text-xs font-mono font-bold px-2 py-1 rounded bg-tertiary border" style={{ backgroundColor: 'var(--color-bg-tertiary)', borderColor: 'var(--color-border)' }}>
               {selectedYear}
             </span>
             <button onClick={() => setSelectedYear(selectedYear + 1)} disabled={selectedYear === new Date().getFullYear()} className="px-2.5 py-1.5 rounded border text-xs font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed" style={{ backgroundColor: 'var(--color-bg-secondary)', borderColor: 'var(--color-border)' }}>
-              Next Year
+              {t('Next Year')}
             </button>
           </div>
         )}
@@ -220,17 +222,17 @@ export function Reports() {
       {/* Comparative cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="card p-4">
-          <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">Total Time</span>
+          <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">{t('Total Time')}</span>
           <div className="text-xl font-bold flex items-center gap-2" style={{ color: 'var(--color-text-primary)' }}>
             <Clock size={18} className="text-accent" />
             {formatDuration(reportData.total_seconds)}
           </div>
-          <span className="text-[0.65rem] text-muted mt-1 block">Active window focus logged</span>
+          <span className="text-[0.65rem] text-muted mt-1 block">{t('Active window focus logged')}</span>
         </div>
 
         {activeTab === 'weekly' && (
           <div className="card p-4">
-            <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">vs Previous Week</span>
+            <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">{t('vs Previous Week')}</span>
             {reportData.total_seconds >= reportData.prev_week_seconds ? (
               <div className="text-xl font-bold text-success flex items-center gap-1.5">
                 <TrendingUp size={18} />
@@ -242,39 +244,39 @@ export function Reports() {
                 -{formatDuration(reportData.prev_week_seconds - reportData.total_seconds)}
               </div>
             )}
-            <span className="text-[0.65rem] text-muted mt-1 block">Compared to last 7 days</span>
+            <span className="text-[0.65rem] text-muted mt-1 block">{t('Compared to last 7 days')}</span>
           </div>
         )}
 
         {activeTab === 'monthly' && (
           <div className="card p-4">
-            <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">Daily Average</span>
+            <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">{t('Daily Average')}</span>
             <div className="text-xl font-bold text-accent flex items-center gap-1.5">
               <Activity size={18} />
               {formatDuration(reportData.avg_daily_seconds)}
             </div>
-            <span className="text-[0.65rem] text-muted mt-1 block">Across the entire month</span>
+            <span className="text-[0.65rem] text-muted mt-1 block">{t('Across the entire month')}</span>
           </div>
         )}
 
         {activeTab === 'daily' && (
           <div className="card p-4">
-            <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">Session Count</span>
+            <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">{t('Session Count')}</span>
             <div className="text-xl font-bold text-success flex items-center gap-1.5">
               <Activity size={18} />
               {reportData.session_count} sessions
             </div>
-            <span className="text-[0.65rem] text-muted mt-1 block">Window switches today</span>
+            <span className="text-[0.65rem] text-muted mt-1 block">{t('Window switches today')}</span>
           </div>
         )}
 
         <div className="card p-4">
-          <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">Application Count</span>
+          <span className="text-[0.7rem] text-muted font-bold uppercase tracking-wider block mb-1">{t('Application Count')}</span>
           <div className="text-xl font-bold text-accent flex items-center gap-1.5">
             <Calendar size={18} />
             {reportData.top_applications?.length || 0} unique apps
           </div>
-          <span className="text-[0.65rem] text-muted mt-1 block">Used during this range</span>
+          <span className="text-[0.65rem] text-muted mt-1 block">{t('Used during this range')}</span>
         </div>
       </div>
 
@@ -282,10 +284,10 @@ export function Reports() {
       {activeTab !== 'daily' && barChartData.length > 0 && (
         <div className="card p-5 h-[320px]">
           <h3 className="text-sm font-bold tracking-tight mb-4" style={{ color: 'var(--color-text-primary)' }}>
-            Activity Trend
+            {t('Activity Trend')}
           </h3>
           <div className="w-full h-[220px]">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
               <BarChart data={barChartData}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 9 }} axisLine={false} tickLine={false} />
@@ -312,18 +314,18 @@ export function Reports() {
       {/* Category distribution and applications */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="card p-5 h-[340px] flex flex-col">
-          <h3 className="text-sm font-bold tracking-tight mb-4" style={{ color: 'var(--color-text-primary)' }}>Category Breakdown</h3>
+          <h3 className="text-sm font-bold tracking-tight mb-4" style={{ color: 'var(--color-text-primary)' }}>{t('Category Breakdown')}</h3>
           <div className="flex-1 min-h-0 relative">
             <CategoryPieChart data={reportData.category_breakdown} />
           </div>
         </div>
 
         <div className="card p-5 lg:col-span-2 flex flex-col max-h-[340px]">
-          <h3 className="text-sm font-bold tracking-tight mb-4" style={{ color: 'var(--color-text-primary)' }}>Top Applications</h3>
+          <h3 className="text-sm font-bold tracking-tight mb-4" style={{ color: 'var(--color-text-primary)' }}>{t('Top Applications')}</h3>
           <div className="flex-1 overflow-y-auto space-y-4 pr-1">
             {reportData.top_applications?.slice(0, 10).map((app: any, index: number) => {
               const pct = maxAppDuration > 0 ? (app.total_seconds / maxAppDuration) * 100 : 0;
-              const themeColor = CATEGORY_HEX[app.category as Category] || 'var(--color-accent)';
+              const themeColor = getCategoryColor(app.category);
 
               return (
                 <div key={app.id || index} className="flex flex-col gap-1">

@@ -8,6 +8,13 @@ pub async fn get_dashboard_data(
     date: String,
 ) -> Result<DashboardData, String> {
     let db = &state.db;
+    let min_session_seconds = db
+        .get_setting("min_session_seconds")
+        .await
+        .ok()
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(2)
+        .max(1);
 
     let category_totals = db
         .get_category_totals_for_date(&date)
@@ -41,7 +48,7 @@ pub async fn get_dashboard_data(
         .map_err(|e| e.to_string())?;
 
     let avg_session = if total_sessions > 0 {
-        total_tracked as f64 / total_sessions as f64
+        (total_tracked as f64 / total_sessions as f64).max(min_session_seconds as f64)
     } else {
         0.0
     };

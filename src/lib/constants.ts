@@ -75,3 +75,51 @@ export const CATEGORY_HEX: Record<Category, string> = {
   system: '#6b7280',
   unknown: '#4b5563',
 };
+
+export function getCategoryColor(category?: string): string {
+  if (!category) return '#4b5563';
+  switch (category.toLowerCase()) {
+    case 'game':
+      return '#a855f7';
+    case 'work':
+      return '#22c55e';
+    case 'social':
+      return '#3b82f6';
+    case 'entertainment':
+      return '#f59e0b';
+    case 'learning':
+      return '#ec4899';
+    case 'browser':
+      return '#06b6d4';
+    case 'system':
+      return '#6b7280';
+    case 'unknown':
+    default:
+      return '#4b5563';
+  }
+}
+
+export function getCategoryLabel(category?: string): string {
+  if (!category) return 'Unknown';
+  switch (category.toLowerCase()) {
+    case 'game':
+      return 'Gaming';
+    case 'work':
+      return 'Work';
+    case 'social':
+      return 'Social';
+    case 'entertainment':
+      return 'Entertainment';
+    case 'learning':
+      return 'Learning';
+    case 'browser':
+      return 'Browser';
+    case 'system':
+      return 'System';
+    case 'unknown':
+    default:
+      return 'Unknown';
+  }
+}
+
+

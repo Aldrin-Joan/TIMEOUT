@@ -1,9 +1,11 @@
 import { useAppStore } from '../../stores/appStore';
-import { ChevronLeft, ChevronRight, Calendar, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Settings } from 'lucide-react';
 import { formatDateFull, getTodayStr } from '../../lib/formatters';
+import { useNavigate } from 'react-router-dom';
 
 export function Header() {
-  const { selectedDate, setSelectedDate, triggerRefresh } = useAppStore();
+  const { selectedDate, setSelectedDate } = useAppStore();
+  const navigate = useNavigate();
 
   const handlePrevDay = () => {
     const d = new Date(selectedDate);
@@ -23,10 +25,6 @@ export function Header() {
     setSelectedDate(`${yyyy}-${mm}-${dd}`);
   };
 
-  const handleToday = () => {
-    setSelectedDate(getTodayStr());
-  };
-
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.value) {
       setSelectedDate(e.target.value);
@@ -35,42 +33,23 @@ export function Header() {
 
   return (
     <header
-      className="flex items-center justify-between px-6 py-4 border-b shrink-0"
+      className="flex items-center justify-between px-6 py-4 shrink-0 select-none border-b-0 bg-bg-primary"
       style={{
-        backgroundColor: 'var(--color-bg-secondary)',
-        borderColor: 'var(--color-border)',
+        backgroundColor: 'var(--color-bg-primary)',
       }}
     >
-      {/* Date navigation */}
-      <div className="flex items-center gap-3">
+      {/* Sleek Date navigation matching MockUI perfectly */}
+      <div className="flex items-center gap-4">
+        {/* Left Flat Chevron */}
         <button
           onClick={handlePrevDay}
-          className="p-1.5 rounded-lg border transition-all duration-150 cursor-pointer"
-          style={{
-            borderColor: 'var(--color-border)',
-            color: 'var(--color-text-secondary)',
-            backgroundColor: 'var(--color-bg-tertiary)',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'var(--color-border-hover)';
-            e.currentTarget.style.color = 'var(--color-text-primary)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'var(--color-border)';
-            e.currentTarget.style.color = 'var(--color-text-secondary)';
-          }}
+          className="p-1 rounded-lg transition-colors cursor-pointer text-text-secondary hover:text-text-primary"
         >
-          <ChevronLeft size={16} />
+          <ChevronLeft size={18} />
         </button>
 
-        <div className="relative flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-tertiary font-medium text-xs cursor-pointer group"
-          style={{
-            borderColor: 'var(--color-border)',
-            backgroundColor: 'var(--color-bg-tertiary)',
-            color: 'var(--color-text-primary)',
-          }}
-        >
-          <Calendar size={14} style={{ color: 'var(--color-accent)' }} />
+        {/* Clickable transparent date box */}
+        <div className="relative flex items-center gap-2 font-bold text-text-primary text-sm cursor-pointer select-none">
           <span>{formatDateFull(selectedDate)}</span>
           <input
             type="date"
@@ -80,74 +59,27 @@ export function Header() {
           />
         </div>
 
+        {/* Right Flat Chevron */}
         <button
           onClick={handleNextDay}
           disabled={selectedDate === getTodayStr()}
-          className="p-1.5 rounded-lg border transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          style={{
-            borderColor: 'var(--color-border)',
-            color: 'var(--color-text-secondary)',
-            backgroundColor: 'var(--color-bg-tertiary)',
-          }}
-          onMouseEnter={(e) => {
-            if (selectedDate !== getTodayStr()) {
-              e.currentTarget.style.borderColor = 'var(--color-border-hover)';
-              e.currentTarget.style.color = 'var(--color-text-primary)';
-            }
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'var(--color-border)';
-            e.currentTarget.style.color = 'var(--color-text-secondary)';
-          }}
+          className="p-1 rounded-lg transition-colors cursor-pointer text-text-secondary hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          <ChevronRight size={16} />
+          <ChevronRight size={18} />
         </button>
-
-        {selectedDate !== getTodayStr() && (
-          <button
-            onClick={handleToday}
-            className="px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-all duration-150 cursor-pointer"
-            style={{
-              borderColor: 'var(--color-border)',
-              color: 'var(--color-accent)',
-              backgroundColor: 'var(--color-bg-tertiary)',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = 'var(--color-accent)';
-              e.currentTarget.style.backgroundColor = 'var(--color-accent-muted)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = 'var(--color-border)';
-              e.currentTarget.style.backgroundColor = 'var(--color-bg-tertiary)';
-            }}
-          >
-            Today
-          </button>
-        )}
       </div>
 
-      {/* Sync/Actions */}
+      {/* Settings Cog Action */}
       <div className="flex items-center gap-2">
         <button
-          onClick={triggerRefresh}
-          className="p-1.5 rounded-lg border transition-all duration-150 cursor-pointer"
-          style={{
-            borderColor: 'var(--color-border)',
-            color: 'var(--color-text-secondary)',
-            backgroundColor: 'var(--color-bg-tertiary)',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = 'var(--color-border-hover)';
-            e.currentTarget.style.color = 'var(--color-text-primary)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = 'var(--color-border)';
-            e.currentTarget.style.color = 'var(--color-text-secondary)';
-          }}
+          onClick={() => navigate('/settings')}
+          className="p-1.5 rounded-lg transition-colors cursor-pointer text-text-secondary hover:text-text-primary"
+          title="Settings"
         >
-          <RefreshCw size={14} className="hover:animate-spin" />
+          <Settings size={18} />
         </button>
       </div>
     </header>
   );
 }
+

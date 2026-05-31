@@ -1,153 +1,137 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAppStore } from '../stores/appStore';
 import { getTimeline, searchSessions } from '../lib/api';
-import type { SessionWithApp, Category } from '../lib/types';
-import { CategoryBadge } from '../components/common/CategoryBadge';
+import type { SessionWithApp } from '../lib/types';
 import { formatDuration, formatTime, getTodayStr } from '../lib/formatters';
-import { Search, Clock, ShieldAlert, Sparkles, Coffee } from 'lucide-react';
-import { CATEGORY_HEX } from '../lib/constants';
+import { Search, ChevronLeft, ChevronRight, Clock3, Sparkles, ShieldAlert, ArrowUpRight } from 'lucide-react';
+import { getCategoryColor } from '../lib/constants';
 
-// Represent a timeline event (either a tracked session or an idle gap)
-interface TimelineItem {
-  type: 'session' | 'idle';
-  id: string; // unique ID
-  start_time: string;
-  end_time?: string;
-  duration_seconds: number;
-  // Session fields
-  app_name?: string;
-  exe_name?: string;
-  category?: string;
-  window_title?: string;
+const t = (value: string) => value;
+
+type TimelineRow = {
+  id: string;
+  rank: number;
+  session: SessionWithApp;
+  durationSeconds: number;
+  startLabel: string;
+  endLabel: string;
+  categoryLabel: string;
+  themeColor: string;
+};
+
+function beautifyAppName(name: string, exeName: string): string {
+  const normalized = name.toLowerCase();
+
+  if (normalized.includes('explorer')) return 'Explorer';
+  if (normalized.includes('brave')) return 'Brave';
+  if (normalized.includes('msedge') || normalized.includes('edge')) return 'MSEdge';
+  if (normalized.includes('spotify')) return 'Spotify';
+  if (normalized.includes('snippingtool')) return 'SnippingTool';
+  if (normalized.includes('outlook') || normalized.includes('mail')) return 'Microsoft Outlook';
+  if (normalized.includes('timeout')) return 'TimeOut';
+
+  return name || exeName;
+}
+
+function getCategoryLabel(category?: string): string {
+  if (!category) return 'Unknown';
+  return category.charAt(0).toUpperCase() + category.slice(1);
+}
+
+function getAppGlyph(category?: string): string {
+  switch (category) {
+    case 'browser':
+      return '🌐';
+    case 'system':
+      return '🖥';
+    case 'entertainment':
+      return '♪';
+    case 'work':
+      return '⌘';
+    case 'social':
+      return '◌';
+    case 'learning':
+      return '✦';
+    default:
+      return '◈';
+  }
+}
+
+function buildRows(sessions: SessionWithApp[]): TimelineRow[] {
+  return [...sessions]
+    .sort((left, right) => {
+      const rightDuration = right.duration_seconds ?? 0;
+      const leftDuration = left.duration_seconds ?? 0;
+      if (rightDuration !== leftDuration) return rightDuration - leftDuration;
+      return left.start_time.localeCompare(right.start_time);
+    })
+    .map((session, index) => ({
+      id: String(session.id),
+      rank: index + 1,
+      session,
+      durationSeconds: session.duration_seconds ?? 0,
+      startLabel: formatTime(session.start_time),
+      endLabel: session.end_time ? formatTime(session.end_time) : 'Active',
+      categoryLabel: getCategoryLabel(session.category),
+      themeColor: getCategoryColor(session.category),
+    }));
 }
 
 export function Timeline() {
   const { selectedDate, refreshKey } = useAppStore();
-  const [rawSessions, setRawSessions] = useState<SessionWithApp[]>([]);
+  const [sessions, setSessions] = useState<SessionWithApp[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Reset loading skeletons only on date or search query changes
-  useEffect(() => {
-    setLoading(true);
-  }, [selectedDate, searchQuery]);
-
   useEffect(() => {
     let active = true;
+    setLoading(true);
     setError(null);
 
-    // If there is a search query, search across all dates (or filter in frontend)
-    // For local timeline view, we use the date-specific timeline
-    if (searchQuery.trim()) {
-      searchSessions(searchQuery.trim(), selectedDate, selectedDate)
-        .then((res) => {
-          if (active) {
-            setRawSessions(res);
-            setLoading(false);
-          }
-        })
-        .catch((err) => {
-          if (active) {
-            setError(String(err));
-            setLoading(false);
-          }
-        });
-    } else {
-      getTimeline(selectedDate)
-        .then((res) => {
-          if (active) {
-            setRawSessions(res);
-            setLoading(false);
-          }
-        })
-        .catch((err) => {
-          if (active) {
-            setError(String(err));
-            setLoading(false);
-          }
-        });
-    }
+    const query = searchQuery.trim();
+    const request = query
+      ? searchSessions(query, selectedDate, selectedDate)
+      : getTimeline(selectedDate);
+
+    request
+      .then((result) => {
+        if (!active) return;
+        setSessions(result);
+        setLoading(false);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(String(err));
+        setLoading(false);
+      });
 
     return () => {
       active = false;
     };
   }, [selectedDate, searchQuery, refreshKey]);
 
-  // Transform sessions to inject Idle periods
-  const timelineItems = useMemo((): TimelineItem[] => {
-    if (!rawSessions.length) return [];
+  const rows = useMemo(() => buildRows(sessions), [sessions]);
+  const totalDuration = useMemo(
+    () => rows.reduce((sum, row) => sum + row.durationSeconds, 0),
+    [rows],
+  );
 
-    // Sort chronologically (oldest first) to find gaps
-    const sorted = [...rawSessions].sort((a, b) =>
-      a.start_time.localeCompare(b.start_time)
-    );
-
-    const items: TimelineItem[] = [];
-
-    for (let i = 0; i < sorted.length; i++) {
-      const current = sorted[i];
-      const startMs = new Date(current.start_time).getTime();
-
-      // If there was a previous session, check for a gap
-      if (items.length > 0) {
-        const prev = items[items.length - 1];
-        if (prev.end_time) {
-          const prevEndMs = new Date(prev.end_time).getTime();
-          const gapSeconds = Math.floor((startMs - prevEndMs) / 1000);
-
-          // If gap is more than 5 seconds, insert an Idle block
-          if (gapSeconds > 5) {
-            items.push({
-              type: 'idle',
-              id: `idle-${prev.end_time}-${current.start_time}`,
-              start_time: prev.end_time,
-              end_time: current.start_time,
-              duration_seconds: gapSeconds,
-            });
-          }
-        }
-      }
-
-      // Determine end time & duration
-      let endTime = current.end_time;
-      let duration = current.duration_seconds || 0;
-
-      // If active session (no end time) and it's today, cap it to current time
-      if (!endTime) {
-        if (selectedDate === getTodayStr()) {
-          const now = new Date();
-          endTime = now.toISOString().split('.')[0]; // remove millis
-          duration = Math.max(0, Math.floor((now.getTime() - startMs) / 1000));
-        } else {
-          // On past days, if still uncompleted, end at end of day or use a fallback
-          endTime = current.start_time;
-        }
-      }
-
-      items.push({
-        type: 'session',
-        id: `sess-${current.id}`,
-        start_time: current.start_time,
-        end_time: endTime,
-        duration_seconds: duration,
-        app_name: current.app_name,
-        exe_name: current.exe_name,
-        category: current.category,
-        window_title: current.window_title,
-      });
-    }
-
-    // Return in reverse chronological order (newest first) for timeline scrolling
-    return items.reverse();
-  }, [rawSessions, selectedDate]);
+  const selectedDayLabel = useMemo(() => {
+    const date = new Date(`${selectedDate}T00:00:00`);
+    return date.toLocaleDateString([], {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  }, [selectedDate]);
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <div className="skeleton h-12 w-full" />
-        <div className="skeleton h-48 w-full" />
-        <div className="skeleton h-48 w-full" />
+      <div className="space-y-4 animate-pulse">
+        <div className="h-12 rounded-2xl border border-border/60 bg-bg-secondary/70" />
+        <div className="h-130 rounded-2xl border border-border/60 bg-bg-secondary/70" />
       </div>
     );
   }
@@ -156,143 +140,148 @@ export function Timeline() {
     return (
       <div className="flex flex-col items-center justify-center p-12 card border-dashed border-red-500/30 bg-red-950/5">
         <ShieldAlert size={48} className="text-red-500 mb-3" />
-        <h3 className="text-base font-bold text-red-400">Failed to load timeline</h3>
+        <h3 className="text-base font-bold text-red-400">{t('Failed to load timeline')}</h3>
         <p className="text-xs text-red-500/70 mt-1">{error}</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Search Header */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div
-          className="relative flex-1 flex items-center rounded-lg border px-3 py-1.5 transition-all duration-200"
-          style={{
-            backgroundColor: 'var(--color-bg-secondary)',
-            borderColor: 'var(--color-border)',
-          }}
-          onFocusCapture={(e) => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
-          onBlurCapture={(e) => (e.currentTarget.style.borderColor = 'var(--color-border)')}
-        >
-          <Search size={16} className="text-muted mr-2" />
-          <input
-            type="text"
-            placeholder="Search window titles or application names..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-transparent border-0 outline-none text-sm"
-            style={{ color: 'var(--color-text-primary)' }}
-          />
+    <div className="space-y-4 animate-fade-in">
+      <div className="rounded-2xl border border-border/60 bg-bg-secondary/80 shadow-[0_20px_60px_rgba(0,0,0,0.22)] overflow-hidden">
+        <div className="flex flex-col gap-4 border-b border-border/50 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              className="grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-bg-primary/70 text-text-secondary transition-colors hover:text-text-primary"
+              aria-label="Previous day"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <div>
+              <div className="text-[0.7rem] font-semibold uppercase tracking-[0.28em] text-muted">
+                {t('Timeline')}
+              </div>
+              <div className="mt-1 flex items-center gap-2 text-sm font-semibold text-text-primary">
+                <Clock3 size={14} className="text-accent" />
+                {selectedDayLabel}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="grid h-9 w-9 place-items-center rounded-full border border-border/60 bg-bg-primary/70 text-text-secondary transition-colors hover:text-text-primary"
+              aria-label="Next day"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="rounded-full border border-border/60 bg-bg-primary/70 px-4 py-2 text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-muted">
+              {formatDuration(totalDuration)} tracked
+            </div>
+            <div className="relative w-full sm:w-[320px]">
+              <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder={t('Search')}
+                className="h-10 w-full rounded-full border border-border/60 bg-bg-primary/70 pl-9 pr-4 text-sm text-text-primary outline-none transition-colors placeholder:text-muted focus:border-accent"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full border-separate border-spacing-0">
+            <thead>
+              <tr className="text-left text-[0.68rem] uppercase tracking-[0.24em] text-muted">
+                <th className="w-16 px-5 py-4 font-semibold">Rank</th>
+                <th className="px-5 py-4 font-semibold">App / Site</th>
+                <th className="w-32 px-5 py-4 font-semibold">Category</th>
+                <th className="w-32 px-5 py-4 font-semibold">Total Duration</th>
+                <th className="w-28 px-5 py-4 text-right font-semibold">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-16 text-center">
+                    <div className="mx-auto flex max-w-sm flex-col items-center gap-3 text-center">
+                      <Sparkles size={28} className="text-accent/70" />
+                      <div className="text-sm font-semibold text-text-primary">{t('No sessions found')}</div>
+                      <div className="text-xs text-muted">
+                        {searchQuery ? 'Try a different search term.' : 'No activity logged for this day.'}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row, index) => {
+                  const session = row.session;
+                  const appName = beautifyAppName(session.app_name, session.exe_name);
+                  const isActive = !session.end_time && selectedDate === getTodayStr();
+
+                  return (
+                    <tr
+                      key={row.id}
+                      className={`border-t border-border/40 transition-colors ${index % 2 === 0 ? 'bg-bg-primary/20' : 'bg-transparent'} hover:bg-bg-primary/40`}
+                    >
+                      <td className="px-5 py-4 align-middle">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-bg-primary/80 text-xs font-bold text-text-primary">
+                          {row.rank}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 align-middle">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className="grid h-9 w-9 place-items-center rounded-xl border border-border/60 bg-bg-primary/80 text-sm font-bold"
+                            style={{ color: row.themeColor }}
+                          >
+                            {getAppGlyph(session.category)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-text-primary">{appName}</div>
+                            <div className="truncate text-[0.72rem] text-muted">{session.exe_name}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 align-middle">
+                        <span
+                          className="inline-flex items-center rounded-full border px-3 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.18em]"
+                          style={{
+                            borderColor: `${row.themeColor}40`,
+                            color: row.themeColor,
+                            backgroundColor: `${row.themeColor}12`,
+                          }}
+                        >
+                          {row.categoryLabel}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 align-middle">
+                        <div className="text-sm font-semibold text-text-primary">{formatDuration(row.durationSeconds)}</div>
+                        <div className="mt-1 text-[0.7rem] text-muted">
+                          {row.startLabel} - {isActive ? 'Active now' : row.endLabel}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 align-middle text-right">
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-full border border-border/60 bg-bg-primary/70 px-3 py-1.5 text-[0.7rem] font-semibold text-text-secondary transition-colors hover:text-text-primary"
+                        >
+                          Details
+                          <ArrowUpRight size={12} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
-
-      {timelineItems.length === 0 ? (
-        <div className="flex flex-col items-center justify-center p-16 card text-center min-h-[300px]">
-          <Sparkles size={40} className="text-accent/60 mb-3 animate-pulse-soft" />
-          <h3 className="text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>
-            No sessions found
-          </h3>
-          <p className="text-xs max-w-xs mt-1" style={{ color: 'var(--color-text-secondary)' }}>
-            {searchQuery ? 'Try adjusting your search filters.' : 'No activity logged for this day.'}
-          </p>
-        </div>
-      ) : (
-        <div className="relative pl-6 sm:pl-8 border-l border-border/40 space-y-6 ml-3">
-          {timelineItems.map((item, index) => {
-            const isIdle = item.type === 'idle';
-            const themeColor = isIdle ? 'var(--color-text-muted)' : (CATEGORY_HEX[item.category as Category] || 'var(--color-accent)');
-
-            return (
-              <div
-                key={item.id}
-                className="relative group animate-slide-in"
-                style={{ animationDelay: `${index * 30}ms` }}
-              >
-                {/* Timeline Dot Indicator */}
-                <div
-                  className="absolute -left-[31px] sm:-left-[39px] top-1.5 w-3.5 h-3.5 rounded-full border-2 bg-primary flex items-center justify-center transition-all duration-200 group-hover:scale-125"
-                  style={{
-                    borderColor: themeColor,
-                    backgroundColor: 'var(--color-bg-primary)',
-                    boxShadow: `0 0 8px ${themeColor}30`,
-                  }}
-                />
-
-                {isIdle ? (
-                  /* Idle Gap card */
-                  <div
-                    className="card px-4 py-3 flex items-center justify-between border-dashed opacity-75"
-                    style={{
-                      backgroundColor: 'rgba(20, 23, 32, 0.4)',
-                      borderColor: 'var(--color-border)',
-                    }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-muted/10 border" style={{ borderColor: 'var(--color-border)' }}>
-                        <Coffee size={14} className="text-muted" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
-                          Idle Time
-                        </h4>
-                        <p className="text-[0.7rem]" style={{ color: 'var(--color-text-muted)' }}>
-                          Screen locked, asleep, or no system input
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-end text-xs">
-                      <span className="font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
-                        {formatDuration(item.duration_seconds)}
-                      </span>
-                      <span className="text-[0.65rem] text-muted font-mono">
-                        {formatTime(item.start_time)} – {item.end_time ? formatTime(item.end_time) : ''}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  /* Active session card */
-                  <div className="card p-4 transition-all duration-200 hover:translate-x-1">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5">
-                      <div className="flex items-center gap-3">
-                        <h4 className="text-sm font-bold tracking-tight" style={{ color: 'var(--color-text-primary)' }}>
-                          {item.app_name}
-                        </h4>
-                        <span className="text-[0.7rem] font-medium font-mono text-muted">
-                          {item.exe_name}
-                        </span>
-                        <CategoryBadge category={item.category as any} size="sm" />
-                      </div>
-                      <div className="flex items-center gap-3 text-xs self-start sm:self-auto">
-                        <span className="font-semibold text-accent flex items-center gap-1">
-                          <Clock size={12} /> {formatDuration(item.duration_seconds)}
-                        </span>
-                        <span className="text-muted font-mono text-[0.7rem]">
-                          {formatTime(item.start_time)} – {item.end_time ? formatTime(item.end_time) : 'Active Now'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Window title if available */}
-                    {item.window_title && (
-                      <div
-                        className="px-2.5 py-1.5 rounded bg-tertiary border text-[0.75rem] font-mono select-text"
-                        style={{
-                          borderColor: 'var(--color-border)',
-                          backgroundColor: 'var(--color-bg-tertiary)',
-                          color: 'var(--color-text-secondary)',
-                        }}
-                      >
-                        {item.window_title}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

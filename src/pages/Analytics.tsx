@@ -174,11 +174,11 @@ export function Analytics() {
           </h3>
           <div className="flex items-center gap-1.5 text-xs text-muted">
             <span>Less</span>
-            <span className="w-3 h-3 rounded-sm bg-[var(--color-bg-tertiary)]" />
-            <span className="w-3 h-3 rounded-sm bg-[rgba(168,85,247,0.15)]" />
+            <span className="w-3 h-3 rounded-sm bg-bg-tertiary" />
+            <span className="w-3 h-3 rounded-sm bg-game-muted" />
             <span className="w-3 h-3 rounded-sm bg-[rgba(168,85,247,0.4)]" />
             <span className="w-3 h-3 rounded-sm bg-[rgba(168,85,247,0.7)]" />
-            <span className="w-3 h-3 rounded-sm bg-[var(--color-accent)]" />
+            <span className="w-3 h-3 rounded-sm bg-(--color-accent)" />
             <span>More</span>
           </div>
         </div>

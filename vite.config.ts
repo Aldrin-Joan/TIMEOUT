@@ -15,4 +15,21 @@ export default defineConfig(async () => ({
       ignored: ["**/src-tauri/**"],
     },
   },
+  build: {
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: [
+            'react',
+            'react-dom',
+            'react-router-dom',
+            'recharts',
+            'lucide-react',
+            'zustand',
+          ],
+        },
+      },
+    },
+  },
 }));
